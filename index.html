@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spot the Mistake — Interactive Debugger Game</title>
+  <meta name="description" content="A zero-dependency, offline interactive game where students spot bugs in C, Java, Python, JavaScript, SQL, Math derivations, and English grammar before the timer runs out. Endless levels, accounts, leaderboard, custom challenges, and topic analytics." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Auth Overlay (Sign In / Sign Up) -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-logo" aria-hidden="true">DEBUG</div>
+        <div>
+          <h1>Spot the Mistake</h1>
+          <p class="subtitle">Timed Debugger &bull; Endless Levels &bull; Offline First</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button class="auth-tab active" data-auth-tab="signin" role="tab">Sign In</button>
+        <button class="auth-tab" data-auth-tab="signup" role="tab">Create Account</button>
+      </div>
+
+      <form id="authForm" autocomplete="off">
+        <div class="form-group hidden" id="nameGroup">
+          <label for="authName">Full Name</label>
+          <input type="text" id="authName" placeholder="e.g. Hithendra" />
+        </div>
+        <div class="form-group">
+          <label for="authUser">Username</label>
+          <input type="text" id="authUser" placeholder="Choose a username" required />
+        </div>
+        <div class="form-group">
+          <label for="authPass">Password</label>
+          <input type="password" id="authPass" placeholder="Enter password (min 4 chars)" required />
+        </div>
+        <p id="authError" class="auth-error hidden" role="alert"></p>
+        <button type="submit" id="authSubmitBtn" class="btn btn-primary btn-block">Sign In &amp; Play</button>
+      </form>
+
+      <div class="auth-divider"><span>or</span></div>
+      <button id="guestBtn" class="btn btn-ghost btn-block">Continue as Guest</button>
+      <p class="auth-note">All accounts, scores, custom challenges, and streaks are saved locally in your browser (<code>localStorage</code>). Zero servers, zero APIs.</p>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">DEBUG</div>
+        <div>
+          <h1>Spot the Mistake</h1>
+          <p class="subtitle" id="headerGreeting">Ready to debug</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="createBtn" class="btn btn-ghost" title="Create Custom Challenge">
+          <span>➕</span> <span class="btn-label">Add Bug</span>
+        </button>
+        <button id="soundToggle" class="btn btn-ghost" title="Toggle Sound Effects">
+          <span id="soundIcon">🔊</span> <span class="btn-label">Sound</span>
+        </button>
+        <button id="themeToggle" class="btn btn-ghost" title="Toggle Dark/Light Theme">
+          <span id="themeIcon">☀️</span> <span class="btn-label">Light</span>
+        </button>
+        <button id="statsBtn" class="btn btn-ghost" title="View Stats & Leaderboard">
+          <span>📊</span> <span class="btn-label">Stats</span>
+        </button>
+        <button id="logoutBtn" class="btn btn-ghost" title="Switch Account / Sign Out">
+          <span>🚪</span> <span class="btn-label">Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Top HUD -->
+      <section class="hud-grid" aria-label="Game Status">
+        <div class="hud-card">
+          <span class="hud-label">Level</span>
+          <strong class="hud-val" id="hudLevel">1</strong>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">Score</span>
+          <strong class="hud-val" id="hudScore">0</strong>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">Streak</span>
+          <strong class="hud-val" id="hudStreak">0 🔥</strong>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">Lives</span>
+          <strong class="hud-val" id="hudLives">❤️❤️❤️</strong>
+        </div>
+        <div class="hud-card hud-timer">
+          <span class="hud-label">Time Left</span>
+          <strong class="hud-val" id="hudTimer">30s</strong>
+          <div class="timer-track"><div id="timerBar" class="timer-fill"></div></div>
+        </div>
+      </section>
+
+      <!-- Controls Bar -->
+      <section class="card controls-card">
+        <div class="control-group">
+          <span class="ctrl-label">Mode:</span>
+          <div class="pill-group" id="modePills">
+            <button class="pill active" data-mode="endless">Endless (Auto-Scale)</button>
+            <button class="pill" data-mode="practice">Practice</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="ctrl-label">Difficulty:</span>
+          <div class="pill-group" id="diffPills">
+            <button class="pill active" data-diff="all">All</button>
+            <button class="pill" data-diff="easy">Easy</button>
+            <button class="pill" data-diff="medium">Medium</button>
+            <button class="pill" data-diff="hard">Hard</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="ctrl-label">Topic:</span>
+          <select id="topicSelect" class="topic-select" aria-label="Filter by topic">
+            <option value="all">All Topics</option>
+            <option value="C">C</option>
+            <option value="Java">Java</option>
+            <option value="Python">Python</option>
+            <option value="JavaScript">JavaScript</option>
+            <option value="SQL">SQL</option>
+            <option value="Math">Math</option>
+            <option value="English">English</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Game Arena -->
+      <section class="card arena-card">
+        <div class="arena-top">
+          <div class="badges-row">
+            <span id="badgeTopic" class="badge badge-topic">Topic</span>
+            <span id="badgeDiff" class="badge badge-easy">Easy</span>
+            <span id="badgeRound" class="badge badge-neutral">Level 1</span>
+          </div>
+          <div class="arena-tools">
+            <button id="fiftyBtn" class="btn btn-mini" title="Eliminate two wrong lines (-30 pts)">✂️ 50/50 (-30 pts)</button>
+            <button id="hintBtn" class="btn btn-mini" title="Reveal a hint (-20 pts)">💡 Hint (-20 pts)</button>
+            <button id="skipBtn" class="btn btn-mini" title="Skip to next problem">Skip →</button>
+          </div>
+        </div>
+
+        <h2 id="promptTitle" class="prompt-title">Click the exact line containing the mistake</h2>
+        <p id="promptDesc" class="prompt-desc">Loading challenge...</p>
+        <p class="shortcut-hint">Tip: Press number keys <code>1–6</code> to pick a line or <code>Enter</code> for the next level.</p>
+
+        <div id="hintBox" class="hint-box hidden"></div>
+
+        <div id="linesContainer" class="lines-container" role="group" aria-label="Problem Lines">
+          <!-- Clickable lines injected by JS -->
+        </div>
+
+        <!-- Instant Feedback Banner -->
+        <div id="feedbackCard" class="feedback-card hidden" role="status" aria-live="polite">
+          <div class="feedback-head">
+            <strong id="feedbackTitle">Correct!</strong>
+            <span id="feedbackPoints">+100 pts</span>
+          </div>
+          <p id="feedbackExplain" class="feedback-explain"></p>
+          <div id="feedbackFix" class="feedback-fix hidden"></div>
+          <button id="nextBtn" class="btn btn-primary">Next Level →</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Spot the Mistake Debugger &bull; C, Java, Python, JS, SQL, Math &amp; English &bull; 100% Offline</span>
+    </footer>
+  </div>
+
+  <!-- Stats & Leaderboard Modal -->
+  <div id="statsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
+    <div class="modal-backdrop" id="statsBackdrop"></div>
+    <div class="modal-content">
+      <div class="modal-head">
+        <h2 id="statsModalTitle">📊 Stats &amp; Local Leaderboard</h2>
+        <button id="closeStatsBtn" class="btn-mini" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="stats-summary-grid">
+        <div class="mini-stat"><span class="hud-label">Best Score</span><strong id="statBestScore">0</strong></div>
+        <div class="mini-stat"><span class="hud-label">Max Streak</span><strong id="statMaxStreak">0</strong></div>
+        <div class="mini-stat"><span class="hud-label">Highest Level</span><strong id="statMaxLevel">1</strong></div>
+        <div class="mini-stat"><span class="hud-label">Accuracy</span><strong id="statAccuracy">0%</strong></div>
+      </div>
+
+      <h3 class="modal-section-title">Topic-wise Accuracy</h3>
+      <div id="topicStatsList" class="topic-stats-list"></div>
+
+      <h3 class="modal-section-title">Local Leaderboard (This Browser)</h3>
+      <div id="leaderboardList" class="leaderboard-list"></div>
+
+      <div class="modal-actions">
+        <button id="exportStatsBtn" class="btn btn-mini">⬇️ Export JSON Report</button>
+        <button id="resetProgressBtn" class="btn btn-danger-outline">Reset My Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Challenge Builder Modal -->
+  <div id="createModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+    <div class="modal-backdrop" id="createBackdrop"></div>
+    <div class="modal-content">
+      <div class="modal-head">
+        <h2 id="createModalTitle">➕ Add Custom Bug Challenge</h2>
+        <button id="closeCreateBtn" class="btn-mini" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="createForm">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="newTopic">Topic</label>
+            <select id="newTopic" class="topic-select full-w">
+              <option value="C">C</option>
+              <option value="Java">Java</option>
+              <option value="Python">Python</option>
+              <option value="JavaScript">JavaScript</option>
+              <option value="SQL">SQL</option>
+              <option value="Math">Math</option>
+              <option value="English">English</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="newDiff">Difficulty</label>
+            <select id="newDiff" class="topic-select full-w">
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newTitle">Challenge Title</label>
+          <input type="text" id="newTitle" placeholder="e.g. Pointer Dangling Bug in C" required />
+        </div>
+
+        <div class="form-group">
+          <label for="newLines">Lines (one line per row, 2 to 6 lines)</label>
+          <textarea id="newLines" rows="5" class="code-textarea" placeholder="int x = 10;&#x0a;int *p = &x;&#x0a;free(p); // x is on stack!&#x0a;printf(&quot;%d&quot;, *p);" required></textarea>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="newMistakeLine">Mistake Line Number (1-based)</label>
+            <input type="number" id="newMistakeLine" min="1" max="6" value="3" required />
+          </div>
+          <div class="form-group">
+            <label for="newHint">Hint</label>
+            <input type="text" id="newHint" placeholder="e.g. Can you call free() on a stack variable?" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newExplain">Explanation</label>
+          <input type="text" id="newExplain" placeholder="Explain why that line has a bug" required />
+        </div>
+
+        <div class="form-group">
+          <label for="newFix">Corrected Line (Optional)</label>
+          <input type="text" id="newFix" placeholder="e.g. // Only free heap memory allocated with malloc()" />
+        </div>
+
+        <p id="createError" class="auth-error hidden" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block">Save Custom Challenge</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="sound.js"></script>
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
